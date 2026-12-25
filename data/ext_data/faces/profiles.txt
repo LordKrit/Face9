@@ -1,0 +1,483 @@
+// Face life profiles (idle behaviour). Name = the model's folder (models/players/<folder>/), or default.
+// Poses come from the model's .face file; "neutral" means no expression.
+
+profile default
+	mood neutral 4
+	mood thoughtful 1
+	mood lid_soft 1
+	moodStrength 0.3
+	moodHold 4 10
+	blink 2 6
+	doubleBlink 0.12
+	halfBlink 0.1
+	saccade 0.6 2.5 3
+	glance 0.12 14
+	micro 0.12
+	combat focus 0.6 0.6 0.12
+	talkEmphasis 0.5
+end
+
+// Dooku: restrained, regal. Slow drift, rarely shows much; cool focus in a fight.
+profile dooku_bf2
+	mood neutral 5
+	mood superiority 2
+	mood thoughtful 2
+	mood scrutiny 1
+	moodStrength 0.8
+	moodHold 6 14
+	blink 3 7
+	doubleBlink 0.08
+	halfBlink 0.12
+	saccade 1.0 3.5 2.5
+	glance 0.08 12
+	micro 0.08
+	combat determined 0.55 0.5 0.1
+	talkEmphasis 0.4
+end
+
+// Palpatine: scrutiny, contempt and a faint smirk (for when his model gets a face rig)
+profile palpatine
+	mood scrutiny 3
+	mood contempt 2
+	mood faintsmirk 2
+	mood suspicious 1
+	mood neutral 1
+	moodStrength 0.45
+	moodHold 3 8
+	blink 2.5 6
+	doubleBlink 0.15
+	saccade 0.5 2 3.5
+	glance 0.15 15
+	micro 0.12
+	combat evilgrin 0.6 0.7 0.1
+	talkEmphasis 0.6
+end
+
+// Vader (Kenobi, broken helmet): one eye shows through the mask. Hard, hateful stare; slow blinks.
+profile vader_kenobi_broken
+	mood neutral 3
+	mood hate 3
+	mood scrutiny 2
+	mood displeased 1
+	moodStrength 0.5
+	moodHold 5 12
+	blink 3.5 8
+	doubleBlink 0.05
+	halfBlink 0.15
+	saccade 1.2 4 2
+	glance 0.06 10
+	micro 0.1
+	combat rage 0.7 0.6 0.1
+	talkEmphasis 0.4
+end
+
+// Darth Plagueis (all three MD variants): menacing scowl at rest, cold and displeased. Long holds, cold stare.
+// Darth Plagueis (all three MD variants): menacing scowl at rest, cold and displeased. Long holds, cold stare.
+// Darth Plagueis (all three MD variants): menacing scowl at rest, cold and displeased. Long holds, cold stare.
+profile plagueis_hooddefault
+ mood neutral 6
+ mood thoughtful 1
+ moodStrength 0.18
+ moodHold 6 12
+ blink 3.0 6.8
+ doubleBlink 0.06
+ halfBlink 0.08
+ saccade 0.5 2.1 2.6
+ glance 0.12 9
+ micro 0.07
+ combat focus 0.38 0.5 0.09
+ talkEmphasis 0.24
+ headDrift 0.8 1.3 0.6
+ breath 0.3 0.23
+ nod 2.0
+ headTalk 1.6
+ headFollow 0.3
+ pauseBlink 0.35
+ headShift 7 2.6 2.4
+ shiftGap 0.9 2.2
+ headLead 0.12
+ mouthAsym 0.7
+ speechJitter 0.7
+ visDynamics 6 9 5.2 0.8
+end
+
+profile plagueis_hood
+ mood neutral 6
+ mood thoughtful 1
+ moodStrength 0.18
+ moodHold 6 12
+ blink 3.0 6.8
+ doubleBlink 0.06
+ halfBlink 0.08
+ saccade 0.5 2.1 2.6
+ glance 0.12 9
+ micro 0.07
+ combat focus 0.38 0.5 0.09
+ talkEmphasis 0.24
+ headDrift 0.8 1.3 0.6
+ breath 0.3 0.23
+ nod 2.0
+ headTalk 1.6
+ headFollow 0.3
+ pauseBlink 0.35
+ headShift 7 2.6 2.4
+ shiftGap 0.9 2.2
+ headLead 0.12
+ mouthAsym 0.7
+ speechJitter 0.7
+ visDynamics 6 9 5.2 0.8
+end
+
+profile plagueis_hood2
+ mood neutral 6
+ mood thoughtful 1
+ moodStrength 0.18
+ moodHold 6 12
+ blink 3.0 6.8
+ doubleBlink 0.06
+ halfBlink 0.08
+ saccade 0.5 2.1 2.6
+ glance 0.12 9
+ micro 0.07
+ combat focus 0.38 0.5 0.09
+ talkEmphasis 0.24
+ headDrift 0.8 1.3 0.6
+ breath 0.3 0.23
+ nod 2.0
+ headTalk 1.6
+ headFollow 0.3
+ pauseBlink 0.35
+ headShift 7 2.6 2.4
+ shiftGap 0.9 2.2
+ headLead 0.12
+ mouthAsym 0.7
+ speechJitter 0.7
+ visDynamics 6 9 5.2 0.8
+end
+
+profile plagueis_hood4
+ mood neutral 6
+ mood thoughtful 1
+ moodStrength 0.18
+ moodHold 6 12
+ blink 3.0 6.8
+ doubleBlink 0.06
+ halfBlink 0.08
+ saccade 0.5 2.1 2.6
+ glance 0.12 9
+ micro 0.07
+ combat focus 0.38 0.5 0.09
+ talkEmphasis 0.24
+ headDrift 0.8 1.3 0.6
+ breath 0.3 0.23
+ nod 2.0
+ headTalk 1.6
+ headFollow 0.3
+ pauseBlink 0.35
+ headShift 7 2.6 2.4
+ shiftGap 0.9 2.2
+ headLead 0.12
+ mouthAsym 0.7
+ speechJitter 0.7
+ visDynamics 6 9 5.2 0.8
+end
+
+// Kyle Katarn: default idle behaviour, weighted jaw and lips, head life (pass 24)
+profile kyle
+	mood neutral 4
+	mood thoughtful 1
+	mood lid_soft 1
+	moodStrength 0.3
+	moodHold 4 10
+	blink 2.6 6.0
+	doubleBlink 0.1
+	halfBlink 0.1
+	saccade 0.5 2.2 2.6
+	glance 0.12 12
+	micro 0.1
+	combat focus 0.6 0.6 0.12
+	talkEmphasis 0.4
+ headDrift 0.7 1.2 0.5
+ breath 0.3 0.23
+ nod 1.8
+ headTalk 1.5
+ headFollow 0.3
+ pauseBlink 0.35
+ headShift 5 2 2
+ shiftGap 1.0 2.4
+ headLead 0.12
+ speechJitter 0.6
+ visDynamics 6 9 5.2 0.8
+end
+
+profile pl_palpatinechancellor
+	mood neutral 5
+	mood thoughtful 2
+	mood lid_soft 2
+	moodStrength 0.28
+	moodHold 5 11
+	blink 3.0 6.6
+	doubleBlink 0.06
+	halfBlink 0.12
+	saccade 0.7 2.6 2.2
+	glance 0.1 10
+	micro 0.1
+	combat focus 0.6 0.6 0.12
+	talkEmphasis 0.35
+ headDrift 0.6 1.0 0.45
+ breath 0.28 0.22
+ nod 1.4
+ headTalk 1.2
+ headFollow 0.3
+ pauseBlink 0.4
+ headShift 4 2 1.6
+ shiftGap 1.2 2.8
+ headLead 0.12
+ speechJitter 0.5
+ visDynamics 6 9 5.2 0.8
+end
+
+profile PL_PalpatineChancellor
+	mood neutral 5
+	mood thoughtful 2
+	mood lid_soft 2
+	moodStrength 0.28
+	moodHold 5 11
+	blink 3.0 6.6
+	doubleBlink 0.06
+	halfBlink 0.12
+	saccade 1.2 3.1 0.85
+	glance 0.015 4
+	micro 0.1
+	combat focus 0.6 0.6 0.12
+	talkEmphasis 0.35
+ headDrift .49 .78 .35
+ breath 0.28 0.22
+ nod .98
+ headTalk 1.1
+ headFollow .22
+ pauseBlink 0.4
+ headShift 1.1 .7 .5
+ shiftGap 2.5 4.9
+ headLead 0.12
+ speechJitter .21
+ visDynamics 5.25 10.3 4.55 .91
+end
+
+profile pl_palpatinesenator
+	mood neutral 5
+	mood thoughtful 2
+	mood lid_soft 2
+	moodStrength 0.28
+	moodHold 5 11
+	blink 3.0 6.6
+	doubleBlink 0.06
+	halfBlink 0.12
+	saccade 0.7 2.6 2.2
+	glance 0.1 10
+	micro 0.1
+	combat focus 0.6 0.6 0.12
+	talkEmphasis 0.35
+ headDrift 0.6 1.0 0.45
+ breath 0.28 0.22
+ nod 1.4
+ headTalk 1.2
+ headFollow 0.3
+ pauseBlink 0.4
+ headShift 4 2 1.6
+ shiftGap 1.2 2.8
+ headLead 0.12
+ speechJitter 0.5
+ visDynamics 6 9 5.2 0.8
+end
+
+profile PL_PalpatineSenator
+	mood neutral 5
+	mood thoughtful 2
+	mood lid_soft 2
+	moodStrength 0.28
+	moodHold 5 11
+	blink 3.0 6.6
+	doubleBlink 0.06
+	halfBlink 0.12
+	saccade 0.7 2.6 2.2
+	glance 0.1 10
+	micro 0.1
+	combat focus 0.6 0.6 0.12
+	talkEmphasis 0.35
+ headDrift 0.6 1.0 0.45
+ breath 0.28 0.22
+ nod 1.4
+ headTalk 1.2
+ headFollow 0.3
+ pauseBlink 0.4
+ headShift 4 2 1.6
+ shiftGap 1.2 2.8
+ headLead 0.12
+ speechJitter 0.5
+ visDynamics 6 9 5.2 0.8
+end
+
+profile pl_palpatinesidious
+	mood neutral 5
+	mood thoughtful 2
+	mood lid_soft 2
+	moodStrength 0.28
+	moodHold 5 11
+	blink 3.0 6.6
+	doubleBlink 0.06
+	halfBlink 0.12
+	saccade 0.7 2.6 2.2
+	glance 0.1 10
+	micro 0.1
+	combat focus 0.6 0.6 0.12
+	talkEmphasis 0.35
+ headDrift 0.6 1.0 0.45
+ breath 0.28 0.22
+ nod 1.4
+ headTalk 1.2
+ headFollow 0.3
+ pauseBlink 0.4
+ headShift 4 2 1.6
+ shiftGap 1.2 2.8
+ headLead 0.12
+ speechJitter 0.5
+ visDynamics 6 9 5.2 0.8
+end
+
+profile PL_PalpatineSidious
+	mood neutral 5
+	mood thoughtful 2
+	mood lid_soft 2
+	moodStrength 0.28
+	moodHold 5 11
+	blink 3.0 6.6
+	doubleBlink 0.06
+	halfBlink 0.12
+	saccade 0.7 2.6 2.2
+	glance 0.1 10
+	micro 0.1
+	combat focus 0.6 0.6 0.12
+	talkEmphasis 0.35
+ headDrift 0.6 1.0 0.45
+ breath 0.28 0.22
+ nod 1.4
+ headTalk 1.2
+ headFollow 0.3
+ pauseBlink 0.4
+ headShift 4 2 1.6
+ shiftGap 1.2 2.8
+ headLead 0.12
+ speechJitter 0.5
+ visDynamics 6 9 5.2 0.8
+end
+
+profile F9_Anakin
+	mood neutral 5
+	mood thoughtful 2
+	mood lid_soft 2
+	moodStrength 0.28
+	moodHold 5 11
+	blink 3.0 6.6
+	doubleBlink 0.06
+	halfBlink 0.12
+	saccade 1.2 3.1 0.85
+	glance 0.015 4
+	micro 0.1
+	combat focus 0.6 0.6 0.12
+	talkEmphasis 0.35
+ headDrift .32 .46 .23
+ breath 0.28 0.22
+ nod .48
+ headTalk 1.02
+ headFollow .12
+ pauseBlink 0.4
+ headShift .46 .38 .29
+ shiftGap 3.6 6.2
+ headLead 0.12
+ speechJitter .09
+ visDynamics 5.4 10.5 4.75 .92
+end
+
+profile veruna_hd
+	mood neutral 4
+	mood thoughtful 1
+	mood lid_soft 1
+	moodStrength 0.3
+	moodHold 4 10
+	blink 2.6 6.0
+	doubleBlink 0.1
+	halfBlink 0.1
+	saccade 0.5 2.2 2.6
+	glance 0.12 12
+	micro 0.1
+	combat focus 0.6 0.6 0.12
+	talkEmphasis 0.4
+ headDrift 0.7 1.2 0.5
+ breath 0.3 0.23
+ nod 1.8
+ headTalk 1.5
+ headFollow 0.3
+ pauseBlink 0.35
+ headShift 5 2 2
+ shiftGap 1.0 2.4
+ headLead 0.12
+ speechJitter 0.6
+ visDynamics 6 9 5.2 0.8
+end
+
+
+profile Veruna_HD
+	mood neutral 4
+	mood thoughtful 1
+	mood lid_soft 1
+	moodStrength 0.3
+	moodHold 4 10
+	blink 2.6 6.0
+	doubleBlink 0.1
+	halfBlink 0.1
+	saccade 0.5 2.2 2.6
+	glance 0.12 12
+	micro 0.1
+	combat focus 0.6 0.6 0.12
+	talkEmphasis 0.4
+ headDrift 0.7 1.2 0.5
+ breath 0.3 0.23
+ nod 1.8
+ headTalk 1.5
+ headFollow 0.3
+ pauseBlink 0.35
+ headShift 5 2 2
+ shiftGap 1.0 2.4
+ headLead 0.12
+ speechJitter 0.6
+ visDynamics 6 9 5.2 0.8
+end
+
+// Count Dooku (TPM): rests stern, drifts between neutral and angry. Still, level head; few glances.
+profile dooku_tpm
+	mood neutral 5
+	mood dooku_stern 4
+	mood angry 3
+	moodStrength 0.7
+	moodHold 6 14
+	blink 3.2 7
+	doubleBlink 0.05
+	halfBlink 0.1
+	saccade 1.1 3.2 1.0
+	glance 0.03 7
+	micro 0.08
+	combat angry 0.8 0.5 0.1
+	talkEmphasis 0.08
+ headDrift .5 .8 .35
+ breath 0.28 0.22
+ nod 1.1
+ headTalk 1.1
+ headFollow .22
+ pauseBlink 0.35
+ headShift 1.8 .9 .7
+ shiftGap 2.0 4.2
+ headLead 0.12
+ speechJitter .25
+ visDynamics 5.4 10.3 4.7 .9
+end

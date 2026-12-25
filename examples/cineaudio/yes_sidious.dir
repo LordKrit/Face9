@@ -1,0 +1,10 @@
+# Face9 Direct: l t pose w ms | h t pitch yaw roll ms | g t pitch yaw ms | g t off ms | k t who|off [ms]
+l 0.470 eye_heavy 0.6 400
+h 0.540 10 0 0 650
+g 2.970 -12 0 120
+l 2.970 eye_anger 0.4 400
+k 3.040 sidious
+h 3.040 0 0 0 650
+h 3.850 5.0 0.0 0.0 220
+h 4.090 0.0 0.0 0.0 380
+l 5.370 none 0 700

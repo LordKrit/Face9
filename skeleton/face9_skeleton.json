@@ -1,0 +1,220 @@
+{
+ "about": "Extra bones the Face9 skeletons add after the 53 stock _humanoid bones (indices 53+ in this order). Stock face bones also used by Face9: jaw, ltlip2/rtlip2/lblip2/rblip2 (lips), ceyebrow, leye/reye (upper lids), face.",
+ "skeletons": {
+  "pal_f9": {
+   "gla": "models/players/_humanoid/pal_f9.gla",
+   "bones": [
+    {
+     "name": "gaze_l",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "eye (gaze) left: rotates the eyeball / painted eye"
+    },
+    {
+     "name": "gaze_r",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "eye (gaze) right"
+    },
+    {
+     "name": "arch_l",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "brow arch left"
+    },
+    {
+     "name": "arch_r",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "brow arch right"
+    },
+    {
+     "name": "corner_l",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "mouth corner left"
+    },
+    {
+     "name": "corner_r",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "mouth corner right"
+    },
+    {
+     "name": "cheek_l",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "cheek left"
+    },
+    {
+     "name": "cheek_r",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "cheek right"
+    },
+    {
+     "name": "malar_l",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "malar / lower lid left"
+    },
+    {
+     "name": "malar_r",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "malar / lower lid right"
+    },
+    {
+     "name": "tongue_tip",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "tongue tip"
+    },
+    {
+     "name": "alar_l",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "nostril wing left"
+    },
+    {
+     "name": "alar_r",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "nostril wing right"
+    },
+    {
+     "name": "frontal_l",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "forehead left"
+    },
+    {
+     "name": "frontal_r",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "forehead right"
+    },
+    {
+     "name": "auricle_l",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "ear rim left"
+    },
+    {
+     "name": "auricle_r",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "ear rim right"
+    }
+   ],
+   "used_by": "PL_PalpatineChancellor/Senator/Sidious, F9_Anakin, dooku_tpm, veruna_hd (Face9 pass 27+ rigs)"
+  },
+  "plag_face9": {
+   "gla": "models/players/_humanoid/plag_face9.gla",
+   "bones": [
+    {
+     "name": "gaze_l",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "eye (gaze) left: rotates the eyeball / painted eye"
+    },
+    {
+     "name": "gaze_r",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "eye (gaze) right"
+    },
+    {
+     "name": "arch_l",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "brow arch left"
+    },
+    {
+     "name": "arch_r",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "brow arch right"
+    },
+    {
+     "name": "corner_l",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "mouth corner left"
+    },
+    {
+     "name": "corner_r",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "mouth corner right"
+    },
+    {
+     "name": "cheek_l",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "cheek left"
+    },
+    {
+     "name": "cheek_r",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "cheek right"
+    },
+    {
+     "name": "malar_l",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "malar / lower lid left"
+    },
+    {
+     "name": "malar_r",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "malar / lower lid right"
+    },
+    {
+     "name": "tongue_tip",
+     "parent": "cranium",
+     "copy_base": "cranium",
+     "frames": "identity",
+     "note": "tongue tip"
+    },
+    {
+     "name": "robe_cuff",
+     "parent": "rradius",
+     "copy_base": "rradiusX",
+     "frames": "rradiusX",
+     "note": "Plagueis robe cuff helper, follows the forearm twist"
+    }
+   ],
+   "used_by": "Plagueis Face9 pack (plagueis_hood, hood2, hood4, hooddefault Face9 models), kyle"
+  }
+ }
+}

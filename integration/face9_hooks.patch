@@ -1,0 +1,308 @@
+--- a/code/cgame/cg_players.cpp
++++ b/code/cgame/cg_players.cpp
+@@ -2105,14 +2105,116 @@
+ }
+ 
+ /*
++-------------------------
++CG_G2EyeAngles
++
++Eye tracking for models that have eyeball bones ("eyeball_l" / "eyeball_r", children of the
++cranium with its base orientation). The eyes turn towards the look target (or, without one,
++where the character aims) by whatever the head itself has not turned, within natural limits,
++with a quick saccade-like smoothing. Models without these bones are untouched.
++-------------------------
++*/
++extern void CG_FaceUpdate(const centity_t* cent);
++void CG_FaceEyeOffset(int entityNum, float out[2]);
++void CG_FaceHeadOffset(int entityNum, float out[3]);
++static void CG_G2EyeAngles(const centity_t* cent)
++{
++	gentity_t* gent = cent->gent;
++	if (!gent || !gent->client || gent->playerModel < 0 || gent->ghoul2.size() <= gent->playerModel)
++	{
++		return;
++	}
++	CGhoul2Info& g2 = gent->ghoul2[gent->playerModel];
++	const int h_l = gi.G2API_GetBoneIndex(&g2, "eyeball_l", qtrue);
++	if (h_l == -1)
++	{
++		return;
++	}
++	const int h_r = gi.G2API_GetBoneIndex(&g2, "eyeball_r", qtrue);
++	renderInfo_t& ri = gent->client->renderInfo;
++
++	vec3_t dir;
++	qboolean have = qfalse;
++	if (ri.lookTarget >= 0 && ri.lookTarget < ENTITYNUM_WORLD && ri.lookTarget != gent->s.number)
++	{
++		const gentity_t* t = &g_entities[ri.lookTarget];
++		if (t->inuse)
++		{
++			vec3_t tp;
++			if (t->client)
++			{
++				VectorCopy(t->client->renderInfo.eyePoint, tp);
++			}
++			else
++			{
++				VectorCopy(t->currentOrigin, tp);
++			}
++			VectorSubtract(tp, ri.eyePoint, dir);
++			have = (qboolean)(VectorLengthSquared(dir) > 1.0f);
++		}
++	}
++	if (!have && gent->enemy && gent->enemy->client && gent->enemy->health > 0)
++	{
++		VectorSubtract(gent->enemy->client->renderInfo.eyePoint, ri.eyePoint, dir);
++		have = (qboolean)(VectorLengthSquared(dir) > 1.0f);
++	}
++	if (!have && gent->s.number < MAX_CLIENTS)
++	{
++		// the player: the eyes follow the aim
++		AngleVectors(cent->lerpAngles, dir, nullptr, nullptr);
++		have = qtrue;
++	}
++
++	vec3_t want = { 0, 0, 0 };
++	if (have)
++	{
++		vec3_t ang;
++		vectoangles(dir, ang);
++		// eyeAngles: where the head tag faces, read from the posed model every frame (headAngles is
++		// only kept for non-Ghoul2 models)
++		want[PITCH] = AngleNormalize180(ang[PITCH] - ri.eyeAngles[PITCH]);
++		want[YAW] = AngleNormalize180(ang[YAW] - ri.eyeAngles[YAW]);
++		// past what eyes can reach, look ahead instead of rolling them into the skull
++		if (fabsf(want[YAW]) > 60.0f || fabsf(want[PITCH]) > 45.0f)
++		{
++			want[PITCH] = want[YAW] = 0;
++		}
++		want[PITCH] = Com_Clamp(-18.0f, 18.0f, want[PITCH]);
++		want[YAW] = Com_Clamp(-30.0f, 30.0f, want[YAW]);
++	}
++
++	static float eye_state[MAX_GENTITIES][2];
++	static int eye_time[MAX_GENTITIES];
++	float* st = eye_state[gent->s.number];
++	const int dt = cg.time - eye_time[gent->s.number];
++	eye_time[gent->s.number] = cg.time;
++	const float k = (dt <= 0 || dt > 500) ? 1.0f : 1.0f - expf(-dt / 45.0f);
++	st[0] += (want[PITCH] - st[0]) * k;
++	st[1] += (want[YAW] - st[1]) * k;
++
++	float idle[2];
++	CG_FaceEyeOffset(gent->s.number, idle);
++	const vec3_t eye_angles = { Com_Clamp(-20.0f, 20.0f, st[0] + idle[0]), Com_Clamp(-32.0f, 32.0f, st[1] + idle[1]), 0 };
++	BG_G2SetBoneAngles(cent, h_l, eye_angles, BONE_ANGLES_POSTMULT, POSITIVE_X, NEGATIVE_Y, NEGATIVE_Z, cgs.model_draw);
++	if (h_r != -1)
++	{
++		BG_G2SetBoneAngles(cent, h_r, eye_angles, BONE_ANGLES_POSTMULT, POSITIVE_X, NEGATIVE_Y, NEGATIVE_Z,
++			cgs.model_draw);
++	}
++}
++
++/*
+ =================
+ CG_AddHeadBob
+ =================
+ */
++bool CG_FaceDrivesHead(int entityNum);
+ static qboolean CG_AddHeadBob(const centity_t* cent, vec3_t add_to)
+ {
+ 	renderInfo_t* render_info = &cent->gent->client->renderInfo;
+-	const int volume = gi.VoiceVolume[cent->gent->s.clientNum];
++	// Face9 characters get their talking head motion from the face runtime (eased nods, tilts and
++	// beats in time with the line); Raven's random volume bob would jerk on top of it
++	const int volume = CG_FaceDrivesHead(cent->gent->s.number) ? 0 : gi.VoiceVolume[cent->gent->s.clientNum];
+ 	const int vol_change = volume - render_info->lastVoiceVolume; //was *3 because voice fromLA was too low
+ 	int i = 0;
+ 
+@@ -2135,7 +2237,8 @@
+ 		for (i = 0; i < 3; i++)
+ 		{
+ 			// Move our head angle target a bit
+-			render_info->targetHeadBobAngles[i] += Q_flrand(-1.0 * vol_change, 1.0 * vol_change);
++			const float kick = (cg_headSmooth.integer ? 0.45f : 1.0f) * (i == ROLL && cg_headSmooth.integer ? 0.4f : 1.0f);
++			render_info->targetHeadBobAngles[i] += Q_flrand(-kick * vol_change, kick * vol_change);
+ 
+ 			// Clamp so we don't get too out of hand
+ 			if (render_info->targetHeadBobAngles[i] > 7.0f)
+@@ -2891,6 +2994,14 @@
+ 	}
+ 	else
+ 	{
++        // The extended facial bones and the cranium share the cervical parent.
++        // Apply the additive speech motion there so eyes and cheeks stay attached.
++        if (cent->gent->health > 0 && cent->gent->cervicalBone >= 0 && !G_IsRidingVehicle(cent->gent))
++        {
++            vec3_t faceHead = {};
++            CG_FaceHeadOffset(cent->gent->s.number, faceHead);
++            VectorAdd(neck_angles, faceHead, neck_angles);
++        }
+ 		BG_G2SetBoneAngles(cent, cent->gent->craniumBone, head_angles, BONE_ANGLES_POSTMULT, POSITIVE_X, NEGATIVE_Y,
+ 			NEGATIVE_Z, cgs.model_draw);
+ 		BG_G2SetBoneAngles(cent, cent->gent->cervicalBone, neck_angles, BONE_ANGLES_POSTMULT, POSITIVE_X, NEGATIVE_Y,
+@@ -2899,6 +3010,8 @@
+ 			NEGATIVE_Y,
+ 			NEGATIVE_Z, cgs.model_draw);
+ 	}
++	CG_G2EyeAngles(cent);
++	CG_FaceUpdate(cent);
+ }
+ 
+ static void CG_UpdateLookAngles(const centity_t* cent, vec3_t look_angles, const float look_speed,
+@@ -2949,7 +3062,7 @@
+ 			ang = AngleNormalize180(ang);
+ 		}
+ 
+-		if (VectorLengthSquared(look_angles_diff))
++		if (VectorLengthSquared(look_angles_diff) && !cg_headSmooth.integer)
+ 		{
+ 			look_angles[PITCH] = AngleNormalize180(
+ 				old_look_angles[PITCH] + look_angles_diff[PITCH] * cg.frameInterpolation * look_speed);
+@@ -2959,6 +3072,44 @@
+ 				old_look_angles[ROLL] + look_angles_diff[ROLL] * cg.frameInterpolation * look_speed);
+ 		}
+ 	}
++	if (cg_headSmooth.integer)
++	{
++		// cg_headSmooth: the head eases in and out of every look (critically damped spring, time based)
++		// instead of Raven's frameInterpolation lerp, which steps with the snapshot timing (the jerk in
++		// cutscenes) and snapped back when the look debounce ran out. look_speed .15-.35 -> 1.6-3.2 Hz.
++		static float s_pos[MAX_GENTITIES][3], s_vel[MAX_GENTITIES][3];
++		static int s_time[MAX_GENTITIES];
++		const int n = cent->currentState.number;
++		if (n >= 0 && n < MAX_GENTITIES)
++		{
++			const int dtm = cg.time - s_time[n];
++			s_time[n] = cg.time;
++			if (dtm <= 0 || dtm > 500)
++			{
++				VectorCopy(look_angles, s_pos[n]);
++				VectorClear(s_vel[n]);
++			}
++			else
++			{
++				const float hz = 1.2f + 6.0f * (look_speed < 0.05f ? 0.05f : look_speed > 0.6f ? 0.6f : look_speed);
++				const float w = 6.2831853f * hz * (cg_headSmooth.value > 0 ? 1.0f / cg_headSmooth.value : 1.0f);
++				const float span = dtm * 0.001f;
++				const int steps = static_cast<int>(span / 0.008f) + 1;
++				const float h = span / steps;
++				for (int k = 0; k < 3; k++)
++				{
++					const float goal = s_pos[n][k] + AngleNormalize180(look_angles[k] - s_pos[n][k]);
++					for (int st = 0; st < steps; st++)
++					{
++						s_vel[n][k] += (w * w * (goal - s_pos[n][k]) - 2.0f * w * s_vel[n][k]) * h;
++						s_pos[n][k] += s_vel[n][k] * h;
++					}
++					s_pos[n][k] = AngleNormalize180(s_pos[n][k]);
++					look_angles[k] = s_pos[n][k];
++				}
++			}
++		}
++	}
+ 	//Remember current lookAngles next time
+ 	VectorCopy(look_angles, cent->gent->client->renderInfo.lastHeadAngles);
+ }
+--- a/code/cgame/cg_consolecmds.cpp
++++ b/code/cgame/cg_consolecmds.cpp
+@@ -227,17 +227,29 @@
+ extern void CG_VehicleCam_f(); // (2026-12-14) cg_view.cpp
+ 
+ /* This array MUST be sorted correctly by alphabetical name field */
++extern void CG_FaceExpr_f();
++extern void CG_FaceIdle_f();
++extern void CG_FaceLip_f();
++extern void CG_FaceInfo_f();
++extern void CG_CineAudio_f();
++extern void CG_FaceLook_f();
+ static consoleCommand_t commands[] = {
+ 	{ "+md_wheel", CG_MDWheel_Down_f }, // the radial weapon / force wheel (cg_main.cpp), held
+ 	{ "-md_wheel", CG_MDWheel_Up_f },
+ 	{ "cam_disable", CMD_CGCam_Disable }, //gets out of camera mode for debuggin
+ 	{ "cam_enable", CGCam_Enable }, //gets into camera mode for precise camera placement
++	{ "cineaudio", CG_CineAudio_f },
+ 	{ "dpforcenext", CG_DPNextForcePower_f },
+ 	{ "dpforceprev", CG_DPPrevForcePower_f },
+ 	{ "dpinvnext", CG_DPNextInventory_f },
+ 	{ "dpinvprev", CG_DPPrevInventory_f },
+ 	{ "dpweapnext", CG_DPNextWeapon_f },
+ 	{ "dpweapprev", CG_DPPrevWeapon_f },
++	{ "faceexpr", CG_FaceExpr_f },
++	{ "faceidle", CG_FaceIdle_f },
++	{ "faceinfo", CG_FaceInfo_f },
++	{ "facelip", CG_FaceLip_f },
++	{ "facelook", CG_FaceLook_f },
+ 	{ "forcenext", CG_NextForcePower_f },
+ 	{ "forceprev", CG_PrevForcePower_f },
+ 	{ "forceselect", CG_SelectForcePower_f },
+--- a/code/cgame/cg_main.cpp
++++ b/code/cgame/cg_main.cpp
+@@ -420,6 +420,7 @@
+ 
+ vmCvar_t cg_VariantSoundCap; // 0 = no capping, else cap to (n) max (typically just 1, but allows more)
+ vmCvar_t cg_turnAnims;
++vmCvar_t cg_headSmooth;
+ vmCvar_t cg_motionBoneComp;
+ vmCvar_t cg_distributeMBCorrection;
+ vmCvar_t cg_reliableAnimEvents;
+@@ -695,6 +696,7 @@
+ 
+ 	{ &cg_VariantSoundCap, "cg_VariantSoundCap", "0", 0 },
+ 	{ &cg_turnAnims, "cg_turnAnims", "0", 0 },
++	{ &cg_headSmooth, "cg_headSmooth", "1", CVAR_ARCHIVE }, // eased head looks (0 = Raven)
+ 	{ &cg_motionBoneComp, "cg_motionBoneComp", "2", 0 },
+ 	{ &cg_distributeMBCorrection, "cg_distributeMBCorrection", "1", 0 },
+ 	{ &cg_reliableAnimEvents, "cg_reliableAnimEvents", "1", CVAR_ARCHIVE },
+--- a/code/cgame/cg_local.h
++++ b/code/cgame/cg_local.h
+@@ -718,6 +718,7 @@
+ extern vmCvar_t cg_hudFiles;
+ 
+ extern vmCvar_t cg_turnAnims;
++extern vmCvar_t cg_headSmooth;
+ extern vmCvar_t cg_motionBoneComp;
+ extern vmCvar_t cg_reliableAnimSounds;
+ 
+--- a/code/cgame/cg_syscalls.cpp
++++ b/code/cgame/cg_syscalls.cpp
+@@ -218,9 +218,16 @@
+ 	Q_syscall(CG_S_STOPSOUNDS);
+ }
+ 
++extern void CG_FaceOnVoice(int entityNum, int sfx);
++extern void CG_FaceRememberSound(int handle, const char* name);
++
+ void cgi_S_StartSound(const vec3_t origin, const int entityNum, const int entchannel, const sfxHandle_t sfx)
+ {
+ 	Q_syscall(CG_S_STARTSOUND, origin, entityNum, entchannel, sfx);
++	if (entchannel == CHAN_VOICE || entchannel == CHAN_VOICE_ATTEN || entchannel == CHAN_VOICE_GLOBAL)
++	{
++		CG_FaceOnVoice(entityNum, sfx);
++	}
+ }
+ 
+ void cgi_AS_ParseSets()
+@@ -276,7 +283,9 @@
+ 
+ sfxHandle_t cgi_S_RegisterSound(const char* sample)
+ {
+-	return Q_syscall(CG_S_REGISTERSOUND, sample);
++	const sfxHandle_t h = Q_syscall(CG_S_REGISTERSOUND, sample);
++	CG_FaceRememberSound(h, sample);
++	return h;
+ }
+ 
+ void cgi_S_StartBackgroundTrack(const char* intro, const char* loop, const qboolean bForceStart)
+--- a/code/game/CMakeLists.txt
++++ b/code/game/CMakeLists.txt
+@@ -231,6 +231,7 @@
+ 	"${SPDir}/cgame/cg_main.cpp"
+ 	"${SPDir}/cgame/cg_marks.cpp"
+ 	"${SPDir}/cgame/cg_players.cpp"
++	"${SPDir}/cgame/cg_face.cpp"
+ 	"${SPDir}/cgame/cg_playerstate.cpp"
+ 	"${SPDir}/cgame/cg_predict.cpp"
+ 	"${SPDir}/cgame/cg_scoreboard.cpp"
