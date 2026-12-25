@@ -125,6 +125,7 @@ namespace
 		std::string layer, layerPrev; float layerW = 0, layerTarget = 0, layerRate = 3, layerPrevW = 0;
 		float dGoal[3] = { 0, 0, 0 }, hBase[3] = { 0, 0, 0 }, dd[3] = { 0, 0, 0 }, dv[3] = { 0, 0, 0 }, dW = 6.0f, heldK = 1.0f;
 		bool gazeOn = false; float gGoal[2] = { 0, 0 }, gg[2] = { 0, 0 }, gTau = 0.05f;
+		float gLook[2] = { 0, 0 };			// the share of gg that comes from a look-at, still fading after it ends
 		int lookEnt = -1; float lookHeadMs = 600;
 		// head life: a damped spring per axis (pitch, yaw, roll; degrees) for slow drift,
 		// breathing and gaze follow, and a stiffer one for speech beats (nods)
@@ -588,10 +589,10 @@ void CG_FaceEyeOffset(const int entityNum, float out[2])
 	const FaceState& st = g_face[entityNum];
 	if (st.eyeForce) { out[0] = st.eyeForceAng[0]; out[1] = st.eyeForceAng[1]; return; }	// studio eye posing
 	if (!st.lifeInit || st.idleOff) return;
-	// while a .dir look-at runs, CG_G2EyeAngles aims at the target itself (CG_FaceLookPoint)
-	const float gaze = st.lookEnt >= 0 ? 0.0f : 1.0f;
-	out[0] = st.eyeOff[0] + st.gg[0] * gaze;
-	out[1] = st.eyeOff[1] + st.gg[1] * gaze;
+	// CG_G2EyeAngles aims at a .dir look-at itself (CG_FaceLookPoint) and eases back when it ends, so the
+	// look-at's share stays out, also while it fades. With it the eyes would swing out once more at "k off".
+	out[0] = st.eyeOff[0] + st.gg[0] - st.gLook[0];
+	out[1] = st.eyeOff[1] + st.gg[1] - st.gLook[1];
 }
 
 // The point a running .dir look-at ("k" cue) aims at. False when none runs.
@@ -766,7 +767,11 @@ static void FaceDirect(const centity_t* cent, FaceState& st, const int now, cons
 			st.dd[i] += st.dv[i] * h;
 		}
 	const float kg = 1.0f - std::exp(-dt / (std::max)(0.008f, st.gTau));
-	for (int i = 0; i < 2; i++) st.gg[i] += ((st.gazeOn ? st.gGoal[i] : 0.0f) - st.gg[i]) * kg;
+	for (int i = 0; i < 2; i++)
+	{
+		st.gg[i] += ((st.gazeOn ? st.gGoal[i] : 0.0f) - st.gg[i]) * kg;
+		st.gLook[i] += ((st.gazeOn && st.lookEnt >= 0 ? st.gGoal[i] : 0.0f) - st.gLook[i]) * kg;
+	}
 	// a directed head keeps its life (drift, beats) but the wandering attitude shifts shrink
 	const bool held = st.lookEnt >= 0 || std::fabs(st.dGoal[0]) > 0.5f || std::fabs(st.dGoal[1]) > 0.5f || std::fabs(st.dGoal[2]) > 0.5f;
 	st.heldK += ((held ? 0.35f : 1.0f) - st.heldK) * (1.0f - std::exp(-dt / 0.4f));
