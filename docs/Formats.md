@@ -49,7 +49,7 @@ Optional, next to the `.lip`. Times in seconds from the start of the sound; the 
 l <t> <pose|none> [weight .6] [ms]      eye / brow layer pose on top of speech (never touches the mouth)
 h <t> <pitch> <yaw> <roll> [ms]         head attitude (degrees), critically damped
 g <t> <pitch> <yaw> [ms] | g <t> off    eye gaze offset
-k <t> <who|off> [ms]                    look at someone: head ~65 %, eyes the rest, re-aimed every frame
+k <t> <who|off> [ms]                    look at someone: the eyes jump there at once, the head follows ~65 %
 b <t>                                   blink
 ```
 
@@ -62,8 +62,8 @@ directions ([Direction.md](Direction.md)).
 profile <model folder | default>
 	mood <pose|neutral> <relative frequency>     idle moods (the list replaces default's)
 	moodStrength <0..1>   moodHold <min s> <max s>
-	blink <min s> <max s>   doubleBlink <chance>   halfBlink <chance>   pauseBlink <chance>
-	saccade <min s> <max s> <degrees>   glance <chance> <degrees>
+	blink <min s> <max s>   blinkLen <min ms> <max ms>   doubleBlink <chance>   halfBlink <chance>   pauseBlink <chance>
+	saccade <min s> <max s> <degrees>   glance <chance> <degrees>   vergence <scale>
 	micro <amount>   talkEmphasis <amount>   combat <pose> <max weight> [rise/s fall/s]
 	headDrift <pitch> <yaw> <roll>   breath <degrees> <hz>   nod <degrees>   headTalk <x>   headFollow <share>
 	headShift <yaw> <pitch> <roll>   shiftGap <min s> <max s>   shiftHz <hz>   headLead <s>   speechJitter <degrees>
@@ -71,6 +71,12 @@ profile <model folder | default>
 	visDynamics <jaw hz> <contact hz> <lip hz> <lip damping>    (0 or missing: the old 45 ms blend)
 end
 ```
+
+- `blinkLen` (default `200 300`): length of a whole blink in ms, 35 % of it closing.
+- `vergence` (default `1`): how far the two eyes turn in on a near look target. `0` keeps them parallel. If a rig's eyes turn
+  outward on a near target, its `gaze_l` / `gaze_r` are swapped: use `-1`.
+- `saccade` and `glance` give size and rhythm. Speed follows the size (25 ms + 2.4 ms per degree); right, left, up and down
+  are twice as common as the diagonals.
 
 Only one `profiles.txt` is read (the one from the pack that loads last), so keep all characters in one file.
 [data/ext_data/faces/profiles.txt](../data/ext_data/faces/profiles.txt) is the installed one.

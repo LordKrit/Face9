@@ -12,6 +12,16 @@ class Rng:
         x=s.s;x^=(x<<13)&0xffffffff;x^=x>>17;x^=(x<<5)&0xffffffff;s.s=x&0xffffffff
         return (s.s&0xffffff)/16777216.0
     def range(s,r):return r[0]+(r[1]-r[0])*s()
+def saccade_tau(deg):
+    # a saccade takes about 25 ms + 2.4 ms per degree; an exponential ease is 95 % there after three taus
+    return (.025+.0024*abs(deg))/3
+DIRW=(15.54,6.46,17.69,7.44,16.80,7.89,20.38,7.79)   # right, then every 45 degrees over up
+def saccade_dir(r):
+    x=r()*99.99;k=0
+    while k<7 and x>=DIRW[k]:x-=DIRW[k];k+=1
+    a=k*.78539816
+    return -math.sin(a),-math.cos(a)   # pitch (down +), yaw (left +)
+def vergence_angle(dist):return min(6.,math.degrees(math.atan(1.1/dist))) if dist>1 else 0.
 def parse_profiles(text):
     out={};cur=None
     for line in text.splitlines():
@@ -31,6 +41,7 @@ class Profile:
         s.moods=d.get('moods') or [('neutral',4),('thoughtful',1),('lid_soft',1)]
         s.moodStrength=g('moodStrength',[.35])[0];s.moodHold=g('moodHold',[4,10])
         s.blinkGap=g('blink',[2,6]);s.doubleBlink=g('doubleBlink',[.12])[0];s.halfBlink=g('halfBlink',[.1])[0]
+        s.blinkLen=g('blinkLen',[200,300]);s.vergence=g('vergence',[1.])[0]
         sac=g('saccade',[.6,2.5,3]);s.saccadeGap=sac[:2];s.saccadeSize=sac[2]
         gl=g('glance',[.12,14]);s.glance,s.glanceSize=gl
         s.micro=g('micro',[.12])[0];s.talkEmphasis=g('talkEmphasis',[.5])[0]
@@ -61,7 +72,7 @@ class FaceLife:
         s.blinkStart=-1000;s.blinkLen=150;s.secondBlink=0;s.blinkDepth=1;s.nextBlink=0
         s.mood='';s.moodPrev='';s.moodW=s.moodPrevW=s.moodTarget=0;s.moodUntil=0
         s.phase=[0]*4;s.hphase=[0]*8;s.tension=0
-        s.eyeOff=[0,0];s.eyeGoal=[0,0];s.nextSaccade=0;s.glanceUntil=0
+        s.eyeOff=[0,0];s.eyeGoal=[0,0];s.eyeTau=.012;s.verg=0;s.headNow=[0,0,0];s.nextSaccade=0;s.glanceUntil=0
         s.emphasis=0;s.lastViseme=8;s.lastVol=0;s.aheadViseme=8
         s.head=[0,0,0];s.headVel=[0,0,0];s.beat=[0,0,0];s.beatVel=[0,0,0];s.beatGoal=[0,0,0];s.beatUntil=0
         s.talkLift=0;s.talkE=0;s.jit=[0,0,0];s.sp=[0,0,0];s.sv=[0,0,0];s.asym=0;s.asymGoal=0;s.shift=[0,0,0];s.nextShift=0;s.lastQuiet=0;s.wasSpeaking=False;s.speakSince=0;s.quietSince=0;s.lastBlinkAt=-100000;s.pauseBlinked=False
@@ -129,14 +140,21 @@ class FaceLife:
                 else:s.gOn=True;s.gGoal=[float(a[0]),float(a[1])]
                 s.gTau=ms/3000
             elif k=='k':
-                if a[0]=='off':s.look=None;s.gOn=False;s.dGoal=list(s.hBase)
-                else:s.look=a[0];s.dW=3.9/(ms/1000 if len(a)>1 else .6);s.gTau=.06
+                if a[0]=='off':s.look=None;s.gOn=False;s.gTau=saccade_tau(max(abs(x) for x in s.gg));s.dGoal=list(s.hBase)
+                else:s.look=a[0];s.dW=3.9/(ms/1000 if len(a)>1 else .6);s.gTau=saccade_tau(0)
         if s.look:
-            # look-at: the head takes ~65 % of the turn on top of its directed attitude, the eyes the rest
-            yaw,pitch=s.lookMap.get(s.look,(0,0))
-            s.dGoal=[s.hBase[0]+pitch*.6,s.hBase[1]+yaw*.65,s.hBase[2]-yaw*.05];s.gOn=True;s.gGoal=[pitch*.4-s.hBase[0]*.3,yaw*.35]
+            # look-at: the head takes ~65 % of the turn on top of its directed attitude. The eyes jump to the
+            # target at once, as far as they reach, and turn back while the head catches up.
+            # look_map: name -> (yaw, pitch) or (yaw, pitch, distance in units)
+            yaw,pitch=s.lookMap.get(s.look,(0,0))[:2]
+            s.dGoal=[s.hBase[0]+pitch*.6,s.hBase[1]+yaw*.65,s.hBase[2]-yaw*.05];s.gOn=True
+            s.gGoal=[max(-18,min(18,pitch-s.headNow[0])),max(-22,min(22,yaw-s.headNow[1]))]
+            miss=max(abs(s.gGoal[0]-s.gg[0]),abs(s.gGoal[1]-s.gg[1]))
+            if miss>6:s.gTau=max(s.gTau,saccade_tau(miss))
+            elif miss<1.5:s.gTau=saccade_tau(0)
         if now>s.lipEnd+1200 and s.nextD>=len(s.dcues) and s.dcues:
             # after the line the direction relaxes back to neutral, slowly and eased
+            if s.look:s.gTau=.06
             s.dcues=[];s.nextD=0;s.look=None;s.gOn=False;s.layTarget=0;s.layRate=1000/900;s.dGoal=[0,0,0];s.hBase=[0,0,0];s.dW=3.9/1.1
         lr=s.layRate*dt
         s.layW=min(s.layTarget,s.layW+lr) if s.layW<s.layTarget else max(s.layTarget,s.layW-lr);s.layPrevW=max(0,s.layPrevW-lr)
@@ -144,7 +162,7 @@ class FaceLife:
         for _ in range(n_):
             for i in range(3):
                 s.dv[i]+=(s.dW*s.dW*(s.dGoal[i]-s.dd[i])-2*s.dW*s.dv[i])*hh;s.dd[i]+=s.dv[i]*hh
-        kg=1-math.exp(-dt/max(.01,s.gTau))
+        kg=1-math.exp(-dt/max(.008,s.gTau))
         for i in range(2):s.gg[i]+=((s.gGoal[i] if s.gOn else 0)-s.gg[i])*kg
         if not s.init:
             s.init=True
@@ -156,7 +174,7 @@ class FaceLife:
         s.tension=max(0,s.tension-pr.combat[3]*dt)
         if now>=s.nextBlink:
             s.blinkStart=now;s.lastBlinkAt=now
-            s.blinkLen=120+int(r()*70)
+            s.blinkLen=max(60,int(r.range(pr.blinkLen)))
             s.blinkDepth=.55+.2*r() if r()<pr.halfBlink else 1.
             gap=r.range(pr.blinkGap)*(1+s.tension*.8)
             if r()<.15:gap*=.4
@@ -172,13 +190,19 @@ class FaceLife:
             size=pr.saccadeSize*(1-s.tension*.6)
             glance=s.tension<.3 and r()<pr.glance
             if glance:size=pr.glanceSize;s.glanceUntil=now+400+int(r()*900)
-            s.eyeGoal=[(r()*2-1)*size*.5,(r()*2-1)*size]
+            # step from where the eyes are, along one of eight directions; a step that would leave the range
+            # goes the other way. A glance starts from straight ahead.
+            d=saccade_dir(r);reach=size*(.4+.6*r() if glance else .4+.8*r());rg=(size*.5,size)
+            for i in range(2):
+                a=0. if glance else max(-rg[i],min(rg[i],s.eyeGoal[i]));m=d[i]*reach*(.5 if i==0 else 1.)
+                s.eyeGoal[i]=max(-rg[i],min(rg[i],a-m if abs(a+m)>rg[i] else a+m))
+            s.eyeTau=saccade_tau(max(abs(s.eyeGoal[i]-s.eyeOff[i]) for i in range(2)))
             s.nextSaccade=now+int(r.range(pr.saccadeGap)*1000)
             if glance:s.nextSaccade=s.glanceUntil
             if glance and r()<.5 and not s.secondBlink:s.nextBlink=now+60
         elif s.glanceUntil and now>=s.glanceUntil:
-            s.glanceUntil=0;s.eyeGoal=[g*.15 for g in s.eyeGoal]
-        ke=1-math.exp(-dt/.025)
+            s.glanceUntil=0;s.eyeGoal=[g*.15 for g in s.eyeGoal];s.eyeTau=saccade_tau(max(abs(s.eyeGoal[i]-s.eyeOff[i]) for i in range(2)))
+        ke=1-math.exp(-dt/s.eyeTau)
         for i in range(2):s.eyeOff[i]+=(s.eyeGoal[i]*(.25 if s.gOn else 1)-s.eyeOff[i])*ke
         if now>=s.moodUntil and pr.moods:
             total=sum(w for _,w in pr.moods);x=r()*total;pick=pr.moods[-1][0]
@@ -287,6 +311,9 @@ class FaceLife:
         if s.exprPrev:add(s.exprPrev,s.exprPrevW)
         add(s.lay,s.layW);add(s.layPrev,s.layPrevW)
         add('blink',blink)
+        # inward turn of each eye (degrees): the left eye looks at yaw - verg, the right eye at yaw + verg
+        near=s.lookMap.get(s.look,()) if s.look else ()
+        s.verg+=((vergence_angle(near[2])*pr.vergence if len(near)>2 else 0)-s.verg)*(1-math.exp(-dt/.1))
         if 'look_left' in s.poses:
             ey=[max(-18,min(18,s.eyeOff[0]+s.gg[0])),max(-22,min(22,s.eyeOff[1]+s.gg[1]))]
             add('look_left',max(0,ey[1])/10);add('look_right',max(0,-ey[1])/10)
@@ -309,4 +336,5 @@ class FaceLife:
         held=.35 if (any(abs(x)>.5 for x in s.dGoal) or s.look) else 1.
         s.heldK=getattr(s,'heldK',1.)+(held-getattr(s,'heldK',1.))*(1-math.exp(-dt/.4))
         head=[s.head[i]+s.beat[i]+s.sp[i]*s.heldK+s.jit[i]+s.dd[i] for i in range(3)] if s.head_life else list(s.dd)
+        s.headNow=head
         return W,head

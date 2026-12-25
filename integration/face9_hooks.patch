@@ -1,6 +1,6 @@
 --- a/code/cgame/cg_players.cpp
 +++ b/code/cgame/cg_players.cpp
-@@ -2105,14 +2105,116 @@
+@@ -2105,14 +2105,134 @@
  }
  
  /*
@@ -16,6 +16,8 @@
 +extern void CG_FaceUpdate(const centity_t* cent);
 +void CG_FaceEyeOffset(int entityNum, float out[2]);
 +void CG_FaceHeadOffset(int entityNum, float out[3]);
++bool CG_FaceLookPoint(int entityNum, vec3_t out);
++float CG_FaceVergence(int entityNum, float dist);
 +static void CG_G2EyeAngles(const centity_t* cent)
 +{
 +	gentity_t* gent = cent->gent;
@@ -34,7 +36,15 @@
 +
 +	vec3_t dir;
 +	qboolean have = qfalse;
-+	if (ri.lookTarget >= 0 && ri.lookTarget < ENTITYNUM_WORLD && ri.lookTarget != gent->s.number)
++	float target_dist = 0;	// 0: no target, the eyes stay parallel
++	vec3_t look_point;
++	if (CG_FaceLookPoint(gent->s.number, look_point))
++	{
++		// a look-at from the line's .dir track
++		VectorSubtract(look_point, ri.eyePoint, dir);
++		have = (qboolean)(VectorLengthSquared(dir) > 1.0f);
++	}
++	if (!have && ri.lookTarget >= 0 && ri.lookTarget < ENTITYNUM_WORLD && ri.lookTarget != gent->s.number)
 +	{
 +		const gentity_t* t = &g_entities[ri.lookTarget];
 +		if (t->inuse)
@@ -57,6 +67,10 @@
 +		VectorSubtract(gent->enemy->client->renderInfo.eyePoint, ri.eyePoint, dir);
 +		have = (qboolean)(VectorLengthSquared(dir) > 1.0f);
 +	}
++	if (have)
++	{
++		target_dist = VectorLength(dir);
++	}
 +	if (!have && gent->s.number < MAX_CLIENTS)
 +	{
 +		// the player: the eyes follow the aim
@@ -77,6 +91,7 @@
 +		if (fabsf(want[YAW]) > 60.0f || fabsf(want[PITCH]) > 45.0f)
 +		{
 +			want[PITCH] = want[YAW] = 0;
++			target_dist = 0;
 +		}
 +		want[PITCH] = Com_Clamp(-18.0f, 18.0f, want[PITCH]);
 +		want[YAW] = Com_Clamp(-30.0f, 30.0f, want[YAW]);
@@ -93,11 +108,14 @@
 +
 +	float idle[2];
 +	CG_FaceEyeOffset(gent->s.number, idle);
-+	const vec3_t eye_angles = { Com_Clamp(-20.0f, 20.0f, st[0] + idle[0]), Com_Clamp(-32.0f, 32.0f, st[1] + idle[1]), 0 };
++	// both eyes meet on a near target: the left eye turns a little right, the right eye a little left
++	const float turn_in = CG_FaceVergence(gent->s.number, target_dist);
++	const vec3_t eye_angles = { Com_Clamp(-20.0f, 20.0f, st[0] + idle[0]), Com_Clamp(-32.0f, 32.0f, st[1] + idle[1]) - turn_in, 0 };
++	const vec3_t eye_angles_r = { eye_angles[PITCH], eye_angles[YAW] + 2.0f * turn_in, 0 };
 +	BG_G2SetBoneAngles(cent, h_l, eye_angles, BONE_ANGLES_POSTMULT, POSITIVE_X, NEGATIVE_Y, NEGATIVE_Z, cgs.model_draw);
 +	if (h_r != -1)
 +	{
-+		BG_G2SetBoneAngles(cent, h_r, eye_angles, BONE_ANGLES_POSTMULT, POSITIVE_X, NEGATIVE_Y, NEGATIVE_Z,
++		BG_G2SetBoneAngles(cent, h_r, eye_angles_r, BONE_ANGLES_POSTMULT, POSITIVE_X, NEGATIVE_Y, NEGATIVE_Z,
 +			cgs.model_draw);
 +	}
 +}
@@ -118,7 +136,7 @@
  	const int vol_change = volume - render_info->lastVoiceVolume; //was *3 because voice fromLA was too low
  	int i = 0;
  
-@@ -2135,7 +2237,8 @@
+@@ -2135,7 +2255,8 @@
  		for (i = 0; i < 3; i++)
  		{
  			// Move our head angle target a bit
@@ -128,7 +146,7 @@
  
  			// Clamp so we don't get too out of hand
  			if (render_info->targetHeadBobAngles[i] > 7.0f)
-@@ -2891,6 +2994,14 @@
+@@ -2891,6 +3012,14 @@
  	}
  	else
  	{
@@ -143,7 +161,7 @@
  		BG_G2SetBoneAngles(cent, cent->gent->craniumBone, head_angles, BONE_ANGLES_POSTMULT, POSITIVE_X, NEGATIVE_Y,
  			NEGATIVE_Z, cgs.model_draw);
  		BG_G2SetBoneAngles(cent, cent->gent->cervicalBone, neck_angles, BONE_ANGLES_POSTMULT, POSITIVE_X, NEGATIVE_Y,
-@@ -2899,6 +3010,8 @@
+@@ -2899,6 +3028,8 @@
  			NEGATIVE_Y,
  			NEGATIVE_Z, cgs.model_draw);
  	}
@@ -152,7 +170,7 @@
  }
  
  static void CG_UpdateLookAngles(const centity_t* cent, vec3_t look_angles, const float look_speed,
-@@ -2949,7 +3062,7 @@
+@@ -2949,7 +3080,7 @@
  			ang = AngleNormalize180(ang);
  		}
  
@@ -161,7 +179,7 @@
  		{
  			look_angles[PITCH] = AngleNormalize180(
  				old_look_angles[PITCH] + look_angles_diff[PITCH] * cg.frameInterpolation * look_speed);
-@@ -2959,6 +3072,44 @@
+@@ -2959,6 +3090,44 @@
  				old_look_angles[ROLL] + look_angles_diff[ROLL] * cg.frameInterpolation * look_speed);
  		}
  	}

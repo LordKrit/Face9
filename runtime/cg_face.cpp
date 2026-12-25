@@ -106,6 +106,8 @@ namespace
 		bool eyeForce = false;				// Cinematic Studio eye posing: these angles instead of idle gaze
 		float eyeForceAng[2] = { 0, 0 };
 		float eyeGoal[2] = { 0, 0 };
+		float eyeTau = 0.012f;				// ease of the running idle saccade, from its size (SaccadeTau)
+		float verg = 0;						// inward turn of each eye toward a near look target, degrees
 		int nextSaccade = 0, glanceUntil = 0;
 		// emphasis while talking
 		float emphasis = 0;
@@ -150,6 +152,10 @@ namespace
 		float blinkGap[2] = { 2.0f, 6.0f };
 		float doubleBlink = 0.12f;
 		float halfBlink = 0.10f;
+		// Whole blink in ms. High-speed film: 76 ms to close, 58 ms shut, 97 % open again after 299 ms;
+		// viewers liked 7-9 frames at 30 fps best. The old 120-190 ms showed only 4-5 frames.
+		float blinkLen[2] = { 200, 300 };
+		float vergence = 1.0f;			// how far both eyes turn in on a near look target: 0 off, 1 real, -1 mirrored
 		float saccadeGap[2] = { 0.6f, 2.5f };
 		float saccadeSize = 3.0f;		// degrees, small idle eye drift
 		float glance = 0.12f;			// chance a saccade is a bigger glance
@@ -427,12 +433,32 @@ namespace
 	}
 	float RandRange(unsigned& s, const float* r) { return r[0] + (r[1] - r[0]) * Rand01(s); }
 
+	// A saccade takes about 25 ms + 2.4 ms per degree (Lee, Badler & Badler, Eyes Alive). Our ease is
+	// exponential and 95 % there after three time constants.
+	float SaccadeTau(const float degrees) { return (0.025f + 0.0024f * std::fabs(degrees)) / 3.0f; }
+
+	// Direction of a small eye move: right, left, up and down are about twice as common as the four
+	// diagonals (same source). out = pitch (down positive), yaw (left positive), unit length.
+	void SaccadeDir(unsigned& rng, float out[2])
+	{
+		static const float weight[8] = { 15.54f, 6.46f, 17.69f, 7.44f, 16.80f, 7.89f, 20.38f, 7.79f };	// right, then every 45 degrees over up
+		float r = Rand01(rng) * 99.99f;
+		int k = 0;
+		while (k < 7 && r >= weight[k]) r -= weight[k++];
+		const float a = k * 0.78539816f;
+		out[0] = -std::sin(a);
+		out[1] = -std::cos(a);
+	}
+
+	// Each eye turns in by atan(half the eye distance / distance): 1.1 units is about 3.15 cm.
+	float VergenceAngle(const float dist) { return dist > 1.0f ? (std::min)(6.0f, 57.29578f * std::atan(1.1f / dist)) : 0.0f; }
+
 	// ext_data/faces/profiles.txt:
 	//   profile <name>            (name = model folder, e.g. dooku_bf2, or "default")
 	//   mood <pose|neutral> <relative frequency>
 	//   moodStrength <0..1>   moodHold <min s> <max s>
-	//   blink <min s> <max s>   doubleBlink <chance>   halfBlink <chance>
-	//   saccade <min s> <max s> <degrees>   glance <chance> <degrees>
+	//   blink <min s> <max s>   blinkLen <min ms> <max ms>   doubleBlink <chance>   halfBlink <chance>
+	//   saccade <min s> <max s> <degrees>   glance <chance> <degrees>   vergence <scale>
 	//   micro <amount>   combat <pose> <max weight> [rise/s fall/s]   talkEmphasis <amount>
 	//   headDrift <pitch> <yaw> <roll>   breath <degrees> <hz>   nod <degrees>   headTalk <x>
 	//   headFollow <share>   pauseBlink <chance>   headShift <yaw> <pitch> <roll>   shiftGap <min s> <max s>
@@ -467,10 +493,12 @@ namespace
 				else if (w == "moodStrength") pr->moodStrength = f();
 				else if (w == "moodHold") { pr->moodHold[0] = f(); pr->moodHold[1] = f(); }
 				else if (w == "blink") { pr->blinkGap[0] = f(); pr->blinkGap[1] = f(); }
+				else if (w == "blinkLen") { pr->blinkLen[0] = f(); pr->blinkLen[1] = f(); }
 				else if (w == "doubleBlink") pr->doubleBlink = f();
 				else if (w == "halfBlink") pr->halfBlink = f();
 				else if (w == "saccade") { pr->saccadeGap[0] = f(); pr->saccadeGap[1] = f(); pr->saccadeSize = f(); }
 				else if (w == "glance") { pr->glance = f(); pr->glanceSize = f(); }
+				else if (w == "vergence") pr->vergence = f();
 				else if (w == "micro") pr->micro = f();
 				else if (w == "combat")
 				{
@@ -560,8 +588,29 @@ void CG_FaceEyeOffset(const int entityNum, float out[2])
 	const FaceState& st = g_face[entityNum];
 	if (st.eyeForce) { out[0] = st.eyeForceAng[0]; out[1] = st.eyeForceAng[1]; return; }	// studio eye posing
 	if (!st.lifeInit || st.idleOff) return;
-	out[0] = st.eyeOff[0] + st.gg[0];
-	out[1] = st.eyeOff[1] + st.gg[1];
+	// while a .dir look-at runs, CG_G2EyeAngles aims at the target itself (CG_FaceLookPoint)
+	const float gaze = st.lookEnt >= 0 ? 0.0f : 1.0f;
+	out[0] = st.eyeOff[0] + st.gg[0] * gaze;
+	out[1] = st.eyeOff[1] + st.gg[1] * gaze;
+}
+
+// The point a running .dir look-at ("k" cue) aims at. False when none runs.
+bool CG_FaceLookPoint(const int entityNum, vec3_t out)
+{
+	if (entityNum < 0 || entityNum >= MAX_GENTITIES) return false;
+	const FaceState& st = g_face[entityNum];
+	if (st.lookEnt < 0 || st.lookEnt >= MAX_GENTITIES || st.idleOff || st.eyeForce) return false;
+	const gentity_t* e = &g_entities[st.lookEnt];
+	if (!e->inuse) return false;
+	VectorCopy(e->client ? e->client->renderInfo.eyePoint : e->currentOrigin, out);
+	return true;
+}
+
+// How far each eye turns in for a target at this distance (degrees), scaled by the profile.
+float CG_FaceVergence(const int entityNum, const float dist)
+{
+	if (entityNum < 0 || entityNum >= MAX_GENTITIES || g_face[entityNum].eyeForce) return 0.0f;
+	return VergenceAngle(dist) * ProfileFor(g_face[entityNum]).vergence;
 }
 
 // head offset from the head life layer, added to the head and neck look angles in
@@ -652,14 +701,14 @@ static void FaceDirect(const centity_t* cent, FaceState& st, const int now, cons
 		}
 		else if (c.kind == 'k' && !c.a.empty())
 		{
-			if (c.a[0] == "off") { st.lookEnt = -1; st.gazeOn = false; for (int i = 0; i < 3; i++) st.dGoal[i] = st.hBase[i]; }
+			if (c.a[0] == "off") { st.lookEnt = -1; st.gazeOn = false; st.gTau = SaccadeTau((std::max)(std::fabs(st.gg[0]), std::fabs(st.gg[1]))); for (int i = 0; i < 3; i++) st.dGoal[i] = st.hBase[i]; }
 			else
 			{
 				const gentity_t* e = FindWho(c.a[0].c_str());
 				st.lookEnt = e ? e->s.number : -1;
 				st.lookHeadMs = c.a.size() > 1 ? ms : 600.0f;
 				st.dW = 3.9f / (st.lookHeadMs * 0.001f);
-				st.gTau = 0.06f;
+				st.gTau = SaccadeTau(0);	// set from the size of the jump below
 				if (!e && cg_developer.integer) Com_Printf("face: look target %s not found\n", c.a[0].c_str());
 			}
 		}
@@ -669,6 +718,7 @@ static void FaceDirect(const centity_t* cent, FaceState& st, const int now, cons
 	{
 		st.dcues.clear();
 		st.nextD = 0;
+		if (st.lookEnt >= 0) st.gTau = 0.06f;
 		st.lookEnt = -1;
 		st.gazeOn = false;
 		st.layerTarget = 0;
@@ -676,7 +726,8 @@ static void FaceDirect(const centity_t* cent, FaceState& st, const int now, cons
 		for (int i = 0; i < 3; i++) st.dGoal[i] = st.hBase[i] = 0;
 		st.dW = 3.9f / 1.1f;
 	}
-	// look-at: the head takes ~65 % of the turn (eased), the eyes the rest, re-aimed every frame
+	// look-at: the head takes ~65 % of the turn (eased). The eyes jump to the target at once, as far as
+	// they reach, and turn back while the head catches up, so the gaze stays on the target.
 	if (st.lookEnt >= 0 && cent->gent && cent->gent->client)
 	{
 		const gentity_t* e = &g_entities[st.lookEnt];
@@ -690,7 +741,15 @@ static void FaceDirect(const centity_t* cent, FaceState& st, const int now, cons
 			const float pitch = Com_Clamp(-35.0f, 35.0f, AngleNormalize180(ang[PITCH]));
 			// on top of the directed attitude (a raised or lowered head keeps it while it turns)
 			st.dGoal[0] = st.hBase[0] + pitch * 0.6f; st.dGoal[1] = st.hBase[1] + yaw * 0.65f; st.dGoal[2] = st.hBase[2] - yaw * 0.05f;
-			st.gazeOn = true; st.gGoal[0] = pitch * 0.4f - st.hBase[0] * 0.3f; st.gGoal[1] = yaw * 0.35f;
+			// eye = target - head, with the head as it is posed now (eyeAngles, as in CG_G2EyeAngles)
+			const vec3_t& face = cent->gent->client->renderInfo.eyeAngles;
+			st.gazeOn = true;
+			st.gGoal[0] = Com_Clamp(-18.0f, 18.0f, AngleNormalize180(ang[PITCH] - face[PITCH]));
+			st.gGoal[1] = Com_Clamp(-22.0f, 22.0f, AngleNormalize180(ang[YAW] - face[YAW]));
+			// a new target is a saccade whose speed follows its size; once there, the eyes hold on tightly
+			const float miss = (std::max)(std::fabs(st.gGoal[0] - st.gg[0]), std::fabs(st.gGoal[1] - st.gg[1]));
+			if (miss > 6.0f) st.gTau = (std::max)(st.gTau, SaccadeTau(miss));
+			else if (miss < 1.5f) st.gTau = SaccadeTau(0);
 		}
 	}
 	const float lr = st.layerRate * dt;
@@ -706,7 +765,7 @@ static void FaceDirect(const centity_t* cent, FaceState& st, const int now, cons
 			st.dv[i] += (st.dW * st.dW * (st.dGoal[i] - st.dd[i]) - 2.0f * st.dW * st.dv[i]) * h;
 			st.dd[i] += st.dv[i] * h;
 		}
-	const float kg = 1.0f - std::exp(-dt / (std::max)(0.01f, st.gTau));
+	const float kg = 1.0f - std::exp(-dt / (std::max)(0.008f, st.gTau));
 	for (int i = 0; i < 2; i++) st.gg[i] += ((st.gazeOn ? st.gGoal[i] : 0.0f) - st.gg[i]) * kg;
 	// a directed head keeps its life (drift, beats) but the wandering attitude shifts shrink
 	const bool held = st.lookEnt >= 0 || std::fabs(st.dGoal[0]) > 0.5f || std::fabs(st.dGoal[1]) > 0.5f || std::fabs(st.dGoal[2]) > 0.5f;
@@ -845,7 +904,7 @@ void CG_FaceUpdate(const centity_t* cent)
 	{
 		st.blinkStart = now;
 		st.lastBlinkAt = now;
-		st.blinkLen = 120 + static_cast<int>(Rand01(st.rng) * 70);
+		st.blinkLen = (std::max)(60, static_cast<int>(RandRange(st.rng, pr.blinkLen)));
 		st.blinkDepth = Rand01(st.rng) < pr.halfBlink ? 0.55f + 0.2f * Rand01(st.rng) : 1.0f;
 		float gap = RandRange(st.rng, pr.blinkGap) * (1.0f + st.tension * 0.8f);
 		if (Rand01(st.rng) < 0.15f) gap *= 0.4f;					// clusters
@@ -882,8 +941,19 @@ void CG_FaceUpdate(const centity_t* cent)
 			size = pr.glanceSize;
 			st.glanceUntil = now + 400 + static_cast<int>(Rand01(st.rng) * 900);
 		}
-		st.eyeGoal[0] = (Rand01(st.rng) * 2 - 1) * size * 0.5f;
-		st.eyeGoal[1] = (Rand01(st.rng) * 2 - 1) * size;
+		// step from where the eyes are, along one of eight directions. Pitch range is half the yaw range.
+		// A step that would leave the range goes the other way. A glance starts from straight ahead.
+		float dir[2];
+		SaccadeDir(st.rng, dir);
+		const float reach = size * (glance ? 0.4f + 0.6f * Rand01(st.rng) : 0.4f + 0.8f * Rand01(st.rng));
+		const float range[2] = { size * 0.5f, size };
+		for (int i = 0; i < 2; i++)
+		{
+			const float from = glance ? 0.0f : Com_Clamp(-range[i], range[i], st.eyeGoal[i]);
+			const float move = dir[i] * reach * (i == 0 ? 0.5f : 1.0f);
+			st.eyeGoal[i] = Com_Clamp(-range[i], range[i], std::fabs(from + move) > range[i] ? from - move : from + move);
+		}
+		st.eyeTau = SaccadeTau((std::max)(std::fabs(st.eyeGoal[0] - st.eyeOff[0]), std::fabs(st.eyeGoal[1] - st.eyeOff[1])));
 		st.nextSaccade = now + static_cast<int>(RandRange(st.rng, pr.saccadeGap) * 1000.0f);
 		if (glance) st.nextSaccade = st.glanceUntil;
 		if (glance && Rand01(st.rng) < 0.5f && !st.secondBlink) st.nextBlink = now + 60;	// people often blink on a big eye move
@@ -893,11 +963,12 @@ void CG_FaceUpdate(const centity_t* cent)
 		st.glanceUntil = 0;
 		st.eyeGoal[0] *= 0.15f;
 		st.eyeGoal[1] *= 0.15f;
+		st.eyeTau = SaccadeTau((std::max)(std::fabs(st.eyeGoal[0] - st.eyeOff[0]), std::fabs(st.eyeGoal[1] - st.eyeOff[1])));
 	}
 	if (life)
 	{
-		// saccades are near-instant; CG_G2EyeAngles adds its own short smoothing
-		const float ke = 1.0f - std::exp(-dt / 0.025f);
+		// small jumps land in one frame, big glances take two or three
+		const float ke = 1.0f - std::exp(-dt / st.eyeTau);
 		for (int i = 0; i < 2; i++) st.eyeOff[i] += (st.eyeGoal[i] * (st.gazeOn ? 0.25f : 1.0f) - st.eyeOff[i]) * ke;
 	}
 
@@ -1155,8 +1226,41 @@ void CG_FaceUpdate(const centity_t* cent)
 	if (life && def.poses.count("look_left"))
 	{
 		const float ep = Com_Clamp(-18.0f, 18.0f, st.eyeOff[0] + st.gg[0]), ey = Com_Clamp(-22.0f, 22.0f, st.eyeOff[1] + st.gg[1]);
-		add("look_left", ey > 0 ? ey / 10.0f : 0.0f);
-		add("look_right", ey < 0 ? -ey / 10.0f : 0.0f);
+		// both eyes meet on a near target: the left eye turns a little right, the right eye a little left
+		{
+			int at = st.lookEnt;
+			if (at < 0 && gent->client->renderInfo.lookTarget >= 0 && gent->client->renderInfo.lookTarget < ENTITYNUM_WORLD)
+				at = gent->client->renderInfo.lookTarget;
+			if (at < 0 && gent->enemy && gent->enemy->client && gent->enemy->health > 0) at = gent->enemy->s.number;
+			float want = 0;
+			if (at >= 0 && at < MAX_GENTITIES && at != gent->s.number && g_entities[at].inuse && !st.eyeForce)
+			{
+				const gentity_t* e = &g_entities[at];
+				vec3_t d;
+				VectorSubtract(e->client ? e->client->renderInfo.eyePoint : e->currentOrigin, gent->client->renderInfo.eyePoint, d);
+				want = VergenceAngle(VectorLength(d)) * pr.vergence;
+			}
+			st.verg += (want - st.verg) * (1.0f - std::exp(-dt / 0.1f));
+		}
+		// like add(), but gaze_l and gaze_r get their own share
+		auto addSide = [&](const char* name, const float w0, const float wl, const float wr)
+			{
+				const auto it = def.poses.find(name);
+				if (it == def.poses.end()) return;
+				for (const FacePoseKey& k : it->second)
+				{
+					const std::string& n = def.bones[k.bone].name;
+					const float w = n == "gaze_l" ? wl : n == "gaze_r" ? wr : w0;
+					for (int j = 0; j < 3; j++)
+					{
+						acc[k.bone * 6 + j] += w * k.r[j];
+						acc[k.bone * 6 + 3 + j] += w * k.t[j];
+					}
+				}
+			};
+		const float el = ey - st.verg, er = ey + st.verg;
+		addSide("look_left", ey > 0 ? ey / 10.0f : 0.0f, el > 0 ? el / 10.0f : 0.0f, er > 0 ? er / 10.0f : 0.0f);
+		addSide("look_right", ey < 0 ? -ey / 10.0f : 0.0f, el < 0 ? -el / 10.0f : 0.0f, er < 0 ? -er / 10.0f : 0.0f);
 		add("look_down", ep > 0 ? ep / 10.0f : 0.0f);
 		add("look_up", ep < 0 ? -ep / 10.0f : 0.0f);
 	}
