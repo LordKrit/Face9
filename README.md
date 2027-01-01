@@ -15,6 +15,7 @@ rest of that build (Cinematic Studio, Modern mode, Film Duels and RendMD are not
 | [tools/](tools/) | `face9direct.py` (voice line + directed script → `.lip` + `.dir`), `performance.py` (lip compiler), `facelife.py` (Python mirror of the runtime for offline previews) |
 | [data/ext_data/faces/profiles.txt](data/ext_data/faces/profiles.txt) | Character profiles (idle moods, blink rate, head life, jaw/lip springs) as installed |
 | [docs/](docs/) | [Commands](docs/Commands.md), [file formats](docs/Formats.md), [directing a line](docs/Direction.md) |
+| [animator/](animator/) | Face9 Animator: makes `.lip` and `.dir` from a voice line, with preview and timeline |
 | [examples/](examples/) | A directed cineaudio line (`yes_sidious`) and in-game test configs |
 
 ## Put it into a Movie Duels source tree

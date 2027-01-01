@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Face9 Animator</title><link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css"></head>
+<body>
+<header>
+	<div class="brand">Face9 <b>Animator</b></div>
+	<button id="bOpen">Open voice line</button><button id="bProjects">Projects</button><button id="bSave" title="Ctrl+S">Save</button>
+	<span class="sep"></span>
+	<button id="bUndo" class="ic" title="Undo (Ctrl+Z)">&#8630;</button><button id="bRedo" class="ic" title="Redo (Ctrl+Y)">&#8631;</button>
+	<div id="title"><span id="lineName">No voice line yet</span><span id="lineInfo"></span></div>
+	<button id="bVideo" title="Records the preview with its sound">Save video</button><button id="bExport" class="main">Put into the game</button>
+</header>
+<div id="work"><div id="cols"><main>
+	<aside id="left">
+		<nav class="tabs"><button data-tab="who" class="on">Character</button><button data-tab="style">Acting</button></nav>
+		<section id="tab-who"><input id="search" type="search" placeholder="Search the cast" autocomplete="off"><div class="chips" id="filter"><button data-f="own" title="Characters with a face file of their own">Own Face9 rig</button><button data-f="npc">NPCs</button><button data-f="all" class="on">All</button></div><div id="cast"></div><div id="castInfo"></div></section>
+		<section id="tab-style" hidden></section>
+	</aside>
+	<div id="mid">
+		<div id="view"><canvas id="gl"></canvas><div id="over"><div id="whoName"></div><div id="poseName"></div></div>
+			<div id="cams"><button data-cam="face">Close</button><button data-cam="bust" class="on">Bust</button><button data-cam="side">Side</button><button data-cam="front">Front</button></div>
+			<div id="busy" hidden><i></i><span></span></div><div id="hint"></div></div>
+		<div id="transport"><button id="bStart" class="ic" title="To the start (Home)">&#9198;</button><button id="bPlay" title="Space">Play</button><label class="tick"><input type="checkbox" id="loop"> Loop</label><span id="clock">0.000</span>
+			<span class="grow"></span><label class="tick" title="Blinks, moods and small moves the game adds by itself"><input type="checkbox" id="idle" checked> Face9's own life</label><label class="mini">Speed <select id="speed"><option value="1">1&times;</option><option value=".5">&frac12;&times;</option><option value=".25">&frac14;&times;</option></select></label><label class="mini">Volume <input type="range" id="vol" min="0" max="1" step=".02" value=".9"></label></div>
+	</div>
+</main>
+<div id="split"></div>
+<footer><div id="labels"></div><div id="tlWrap"><canvas id="tl"></canvas></div></footer></div>
+	<aside id="right">
+		<section id="lineBox"><h2>What he says</h2><textarea id="script" spellcheck="false" placeholder="Open a voice line and the words appear here. Correct them if a name was misheard. Directions go in brackets: (smirk) (look down) (nod)"></textarea>
+			<input id="note" placeholder="The scene, if it matters: he lies to Anakin" autocomplete="off">
+			<div class="row"><label class="mini wide">Strength <input type="range" id="strength" min=".3" max="1.6" step=".05" value="1"></label><label class="mini">Speaks to <input id="to" size="7" value="player" title="Whom he looks at in the game: player, aim, an NPC's targetname or model folder. Empty: nobody"></label></div>
+			<div class="row"><button id="bAuto" class="main grow">Animate</button><button id="bTake" title="Same words, another way of playing it">Another take</button></div>
+			<div class="row dir"><label class="mini">Director <select id="director"><option value="own">Built in</option><option value="lm">Local AI model</option><option value="paste">Any AI, by copy and paste</option></select></label><select id="models" hidden></select></div>
+			<div id="voices" hidden></div>
+			<div id="feelings"></div></section>
+		<section id="inspect" hidden></section>
+		<section id="poses"><h2>Poses <input id="poseSearch" type="search" placeholder="Search" autocomplete="off"></h2><div id="poseList"></div></section>
+	</aside>
+</div>
+<div id="modal" hidden></div><div id="toast" hidden></div>
+<script src="face.js"></script><script src="model.js"></script><script src="speech.js"></script><script src="profiles.js"></script><script src="acting.js"></script><script src="brain.js"></script><script src="lips.js"></script><script src="app.js"></script>
+</body></html>
